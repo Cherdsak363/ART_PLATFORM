@@ -1,6 +1,10 @@
 var R=require("../../../../chunks/[turbopack]_runtime.js")("server/app/api/jobs/[id]/route.js")
-R.c("server/chunks/[root-of-the-server]__9385a0c0._.js")
-R.c("server/chunks/[root-of-the-server]__7c473ee7._.js")
+R.c("server/chunks/node_modules_next_a0f0701f._.js")
+R.c("server/chunks/node_modules_next-auth_1810886e._.js")
+R.c("server/chunks/node_modules_openid-client_d15f72b3._.js")
+R.c("server/chunks/node_modules_jose_dist_node_cjs_bd88468e._.js")
+R.c("server/chunks/[root-of-the-server]__9112f404._.js")
+R.c("server/chunks/[root-of-the-server]__6d2ac883._.js")
 R.c("server/chunks/_next-internal_server_app_api_jobs_[id]_route_actions_dcae7076.js")
 R.m("[project]/node_modules/next/dist/esm/build/templates/app-route.js { INNER_APP_ROUTE => \"[project]/app/api/jobs/[id]/route.js [app-route] (ecmascript)\" } [app-route] (ecmascript)")
 module.exports=R.m("[project]/node_modules/next/dist/esm/build/templates/app-route.js { INNER_APP_ROUTE => \"[project]/app/api/jobs/[id]/route.js [app-route] (ecmascript)\" } [app-route] (ecmascript)").exports

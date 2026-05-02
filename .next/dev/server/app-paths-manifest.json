@@ -1,8 +1,16 @@
 {
+  "/_not-found/page": "app/_not-found/page.js",
+  "/api/artists/route": "app/api/artists/route.js",
+  "/api/arts/route": "app/api/arts/route.js",
   "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js",
   "/api/conversations/[id]/messages/route": "app/api/conversations/[id]/messages/route.js",
-  "/api/conversations/blocks/route": "app/api/conversations/blocks/route.js",
   "/api/conversations/route": "app/api/conversations/route.js",
+  "/api/jobs/route": "app/api/jobs/route.js",
   "/api/profile/route": "app/api/profile/route.js",
-  "/messages/page": "app/messages/page.js"
+  "/artists/page": "app/artists/page.js",
+  "/auth/page": "app/auth/page.js",
+  "/hire/page": "app/hire/page.js",
+  "/messages/page": "app/messages/page.js",
+  "/page": "app/page.js",
+  "/sell/page": "app/sell/page.js"
 }

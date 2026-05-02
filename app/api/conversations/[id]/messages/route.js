@@ -1,4 +1,4 @@
-import prisma from '@/lib/db'
+import prisma, { isPrismaDbUnavailable } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { NextResponse } from 'next/server'
@@ -97,6 +97,10 @@ export async function GET(request, context) {
 
     return NextResponse.json(mappedMessages)
   } catch (error) {
+    if (isPrismaDbUnavailable(error)) {
+      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 })
+    }
+
     return NextResponse.json({ error: 'Failed to fetch messages' }, { status: 500 })
   }
 }
@@ -150,6 +154,10 @@ export async function POST(request, context) {
 
     return NextResponse.json(created, { status: 201 })
   } catch (error) {
+    if (isPrismaDbUnavailable(error)) {
+      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 })
+    }
+
     return NextResponse.json({ error: 'Failed to send message' }, { status: 500 })
   }
 }

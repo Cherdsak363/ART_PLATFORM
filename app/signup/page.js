@@ -3,12 +3,10 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 
-export default function SignUp() {
+export default function SignUpPage() {
   const router = useRouter()
-
   useEffect(() => {
-    router.replace('/signin')
+    router.replace('/auth')
   }, [router])
-
   return null
 }

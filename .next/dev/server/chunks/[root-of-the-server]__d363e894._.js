@@ -40,13 +40,23 @@ module.exports = mod;
 
 __turbopack_context__.s([
     "default",
-    ()=>__TURBOPACK__default__export__
+    ()=>__TURBOPACK__default__export__,
+    "isPrismaDbUnavailable",
+    ()=>isPrismaDbUnavailable
 ]);
 var __TURBOPACK__imported__module__$5b$externals$5d2f40$prisma$2f$client__$5b$external$5d$__$2840$prisma$2f$client$2c$__cjs$2c$__$5b$project$5d2f$node_modules$2f40$prisma$2f$client$29$__ = __turbopack_context__.i("[externals]/@prisma/client [external] (@prisma/client, cjs, [project]/node_modules/@prisma/client)");
 ;
 const globalForPrisma = /*TURBOPACK member replacement*/ __turbopack_context__.g;
 const prisma = globalForPrisma.prisma || new __TURBOPACK__imported__module__$5b$externals$5d2f40$prisma$2f$client__$5b$external$5d$__$2840$prisma$2f$client$2c$__cjs$2c$__$5b$project$5d2f$node_modules$2f40$prisma$2f$client$29$__["PrismaClient"]();
 if ("TURBOPACK compile-time truthy", 1) globalForPrisma.prisma = prisma;
+const isPrismaDbUnavailable = (error)=>{
+    const message = typeof error?.message === 'string' ? error.message : '';
+    const name = typeof error?.name === 'string' ? error.name : '';
+    if (name === 'PrismaClientInitializationError') return true;
+    if (message.includes("Can't reach database server")) return true;
+    if (message.includes('ECONNREFUSED')) return true;
+    return false;
+};
 const __TURBOPACK__default__export__ = prisma;
 }),
 "[externals]/next/dist/server/app-render/after-task-async-storage.external.js [external] (next/dist/server/app-render/after-task-async-storage.external.js, cjs)", ((__turbopack_context__, module, exports) => {
@@ -69,25 +79,74 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$serv
 async function GET(request, { params }) {
     try {
         const { id } = await params;
-        const user = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$db$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["default"].user.findUnique({
+        console.log('Fetching profile for ID/UID:', id);
+        const user = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$db$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["default"].user.findFirst({
             where: {
-                id
+                OR: [
+                    {
+                        id: id
+                    },
+                    {
+                        uid: id
+                    }
+                ]
             },
             select: {
                 id: true,
+                uid: true,
                 name: true,
                 email: true,
                 avatarPath: true,
                 bannerPath: true,
                 socialLinks: true,
                 createdAt: true,
+                bio: true,
+                isArtist: true,
+                artistCategory: true,
+                artistSkills: true,
+                artistExperience: true,
+                artistTitle: true,
+                artistDescription: true,
+                artistMinPrice: true,
+                artistRating: true,
+                artistPortfolios: true,
                 arts: {
+                    where: {
+                        AND: [
+                            {
+                                image: {
+                                    not: ''
+                                }
+                            },
+                            {
+                                image: {
+                                    not: '/images/placeholder.png'
+                                }
+                            },
+                            {
+                                image: {
+                                    not: '/images/placeholder-art.jpg'
+                                }
+                            }
+                        ]
+                    },
                     orderBy: {
                         createdAt: 'desc'
+                    }
+                },
+                _count: {
+                    select: {
+                        artistJobs: {
+                            where: {
+                                status: 'COMPLETED'
+                            }
+                        }
                     }
                 }
             }
         });
+        console.log('Prisma result for', id, ':', user ? 'Found' : 'Not Found');
+        if (user) console.log('User UID in DB:', user.uid, 'ID in DB:', user.id);
         if (!user) {
             return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
                 error: 'User not found'

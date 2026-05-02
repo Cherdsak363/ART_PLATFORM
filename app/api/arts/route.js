@@ -14,7 +14,8 @@ export async function GET() {
             email: true,
             avatarPath: true,
           }
-        }
+        },
+        attachments: true
       }
     })
     return new Response(JSON.stringify(arts), { status: 200 })
@@ -38,8 +39,8 @@ export async function POST(request) {
 
     const title = typeof body.title === 'string' ? body.title.trim() : ''
     const description = typeof body.description === 'string' ? body.description.trim() : null
-    const image = typeof body.image === 'string' ? body.image.trim() : ''
-    const contact = typeof body.contact === 'string' ? body.contact.trim() : null
+    const image = typeof body.image === 'string' ? body.image.trim() : '/images/placeholder.png'
+    const contact = typeof body.contact === 'string' ? body.contact.trim() : 'Through Platform'
 
     const rawPrice = body.price
     const price = rawPrice === null || rawPrice === undefined || rawPrice === ''
@@ -48,10 +49,6 @@ export async function POST(request) {
 
     if (!title) {
       return new Response(JSON.stringify({ error: 'Invalid title' }), { status: 400 })
-    }
-
-    if (!image) {
-      return new Response(JSON.stringify({ error: 'Invalid image' }), { status: 400 })
     }
 
     if (price !== null && Number.isNaN(price)) {
@@ -75,7 +72,8 @@ export async function POST(request) {
             email: true,
             avatarPath: true,
           }
-        }
+        },
+        attachments: true
       }
     })
     return new Response(JSON.stringify(art), { status: 201 })

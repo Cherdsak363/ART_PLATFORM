@@ -1,4 +1,4 @@
-import prisma from '@/lib/db'
+import prisma, { isPrismaDbUnavailable } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { NextResponse } from 'next/server'
@@ -32,6 +32,11 @@ export async function DELETE(request, context) {
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Delete chat error:', error)
+
+    if (isPrismaDbUnavailable(error)) {
+      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 })
+    }
+
     return NextResponse.json({ error: 'Failed to delete chat' }, { status: 500 })
   }
 }

@@ -5,6 +5,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '../auth/[...nextauth]/route'
 import prisma from '../../../lib/db'
 
+import sharp from 'sharp'
+
 export async function POST(request) {
   const session = await getServerSession(authOptions)
 
@@ -14,6 +16,10 @@ export async function POST(request) {
 
   const data = await request.formData()
   const file = data.get('file')
+  const cropX = parseInt(data.get('cropX'))
+  const cropY = parseInt(data.get('cropY'))
+  const cropWidth = parseInt(data.get('cropWidth'))
+  const cropHeight = parseInt(data.get('cropHeight'))
 
   if (!file) {
     return NextResponse.json({ error: 'No file uploaded' }, { status: 400 })
@@ -24,13 +30,32 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Invalid file type' }, { status: 400 })
   }
 
-  const maxSize = 5 * 1024 * 1024
-  if (file.size > maxSize) {
-    return NextResponse.json({ error: 'File too large' }, { status: 400 })
+  const bytes = await file.arrayBuffer()
+  let buffer = Buffer.from(bytes)
+
+  // Logic: ถ้าเป็น GIF และมีการส่งข้อมูล Crop มา ให้ใช้ Sharp ตัดรูป (รักษา Animation)
+  if (file.type === 'image/gif' && !isNaN(cropX) && !isNaN(cropY)) {
+    try {
+      buffer = await sharp(buffer, { animated: true })
+        .extract({ left: cropX, top: cropY, width: cropWidth, height: cropHeight })
+        .toBuffer()
+    } catch (err) {
+      console.error('Sharp GIF extraction error:', err)
+    }
   }
 
-  const bytes = await file.arrayBuffer()
-  const buffer = Buffer.from(bytes)
+  // Logic: ถ้าไฟล์ใหญ่เกิน 20MB ให้ทำการบีบอัดและลดคุณภาพลง (ยกเว้น GIF เพื่อรักษา Animation)
+  const TWENTY_MB = 20 * 1024 * 1024
+  if (buffer.length > TWENTY_MB && file.type !== 'image/gif') {
+    try {
+      buffer = await sharp(buffer)
+        .resize(1920, 1080, { fit: 'inside', withoutEnlargement: true }) // ลดขนาดสำหรับแบนเนอร์
+        .webp({ quality: 75 }) 
+        .toBuffer()
+    } catch (err) {
+      console.error('Sharp compression error:', err)
+    }
+  }
 
   const uploadsDir = join(process.cwd(), 'public', 'uploads')
   try {

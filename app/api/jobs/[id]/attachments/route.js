@@ -30,10 +30,17 @@ export async function POST(request, context) {
 
     const data = await request.formData()
     const rawFiles = data.getAll('files')
+    console.log('API Attachments: Received files count:', rawFiles.length)
 
-    const files = rawFiles.filter((f) => f && typeof f === 'object' && typeof f.arrayBuffer === 'function')
+    const files = rawFiles.filter((f) => {
+      // Check if it's a valid file object from formData
+      const isValid = f && typeof f === 'object' && (f instanceof Blob || typeof f.arrayBuffer === 'function')
+      if (!isValid) console.log('API Attachments: Invalid file object details:', { name: f?.name, type: typeof f })
+      return isValid
+    })
 
     if (!files.length) {
+      console.log('API Attachments: No valid files after filtering')
       return NextResponse.json({ error: 'No files uploaded' }, { status: 400 })
     }
 
@@ -42,7 +49,7 @@ export async function POST(request, context) {
       await mkdir(uploadsDir, { recursive: true })
     } catch {}
 
-    const maxSize = 10 * 1024 * 1024
+    const maxSize = 25 * 1024 * 1024 // 25MB
 
     const created = []
     for (const file of files) {

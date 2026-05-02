@@ -40,13 +40,23 @@ module.exports = mod;
 
 __turbopack_context__.s([
     "default",
-    ()=>__TURBOPACK__default__export__
+    ()=>__TURBOPACK__default__export__,
+    "isPrismaDbUnavailable",
+    ()=>isPrismaDbUnavailable
 ]);
 var __TURBOPACK__imported__module__$5b$externals$5d2f40$prisma$2f$client__$5b$external$5d$__$2840$prisma$2f$client$2c$__cjs$2c$__$5b$project$5d2f$node_modules$2f40$prisma$2f$client$29$__ = __turbopack_context__.i("[externals]/@prisma/client [external] (@prisma/client, cjs, [project]/node_modules/@prisma/client)");
 ;
 const globalForPrisma = /*TURBOPACK member replacement*/ __turbopack_context__.g;
 const prisma = globalForPrisma.prisma || new __TURBOPACK__imported__module__$5b$externals$5d2f40$prisma$2f$client__$5b$external$5d$__$2840$prisma$2f$client$2c$__cjs$2c$__$5b$project$5d2f$node_modules$2f40$prisma$2f$client$29$__["PrismaClient"]();
 if ("TURBOPACK compile-time truthy", 1) globalForPrisma.prisma = prisma;
+const isPrismaDbUnavailable = (error)=>{
+    const message = typeof error?.message === 'string' ? error.message : '';
+    const name = typeof error?.name === 'string' ? error.name : '';
+    if (name === 'PrismaClientInitializationError') return true;
+    if (message.includes("Can't reach database server")) return true;
+    if (message.includes('ECONNREFUSED')) return true;
+    return false;
+};
 const __TURBOPACK__default__export__ = prisma;
 }),
 "[externals]/util [external] (util, cjs)", ((__turbopack_context__, module, exports) => {
@@ -157,8 +167,10 @@ const authOptions = {
                 if (user && __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$bcryptjs$2f$index$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["default"].compareSync(credentials.password, user.password)) {
                     return {
                         id: user.id,
+                        uid: user.uid,
                         email: user.email,
-                        name: user.name
+                        name: user.name,
+                        avatarPath: user.avatarPath
                     };
                 }
                 return null;
@@ -169,23 +181,27 @@ const authOptions = {
         strategy: 'jwt'
     },
     callbacks: {
-        async jwt ({ token, user }) {
+        async jwt ({ token, user, trigger, session }) {
             if (user) {
                 token.id = user.id;
+                token.uid = user.uid;
                 token.name = user.name;
                 token.email = user.email;
+                token.avatarPath = user.avatarPath;
+            }
+            if (trigger === 'update' && session) {
+                if (session.name !== undefined) token.name = session.name;
+                if (session.avatarPath !== undefined) token.avatarPath = session.avatarPath;
             }
             return token;
         },
         async session ({ session, token }) {
-            if (session?.user && token?.id) {
+            if (session?.user) {
                 session.user.id = token.id;
-            }
-            if (session?.user && token?.name !== undefined) {
+                session.user.uid = token.uid;
                 session.user.name = token.name;
-            }
-            if (session?.user && token?.email) {
                 session.user.email = token.email;
+                session.user.avatarPath = token.avatarPath;
             }
             return session;
         }
@@ -244,7 +260,8 @@ async function GET() {
                                 id: true,
                                 name: true,
                                 email: true,
-                                avatarPath: true
+                                avatarPath: true,
+                                status: true
                             }
                         }
                     }
@@ -292,11 +309,14 @@ async function GET() {
                 lastMessageAt: c.lastMessageAt,
                 createdAt: c.createdAt,
                 unreadCount: c._count.messages,
+                artistId: c.artistId,
+                clientId: c.clientId,
                 otherUser: other ? {
                     id: other.id,
                     name: customNickname || other.name,
                     email: other.email,
-                    avatarPath: other.avatarPath
+                    avatarPath: other.avatarPath,
+                    status: other.status
                 } : null,
                 lastMessage: last ? {
                     id: last.id,
@@ -308,6 +328,13 @@ async function GET() {
         });
         return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json(mapped);
     } catch (error) {
+        if ((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$db$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["isPrismaDbUnavailable"])(error)) {
+            return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
+                error: 'Database unavailable'
+            }, {
+                status: 503
+            });
+        }
         return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
             error: 'Failed to fetch conversations'
         }, {
@@ -341,6 +368,8 @@ async function POST(request) {
                 status: 400
             });
         }
+        const requestedClientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
+        const requestedArtistId = typeof body.artistId === 'string' ? body.artistId.trim() : '';
         const userId = session.user.id;
         console.log('API POST /api/conversations:', {
             userId,
@@ -353,6 +382,37 @@ async function POST(request) {
             }, {
                 status: 400
             });
+        }
+        const hasExplicitRoles = Boolean(requestedClientId && requestedArtistId);
+        if (requestedClientId && !requestedArtistId || !requestedClientId && requestedArtistId) {
+            return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
+                error: 'Both clientId and artistId are required when specifying roles'
+            }, {
+                status: 400
+            });
+        }
+        if (hasExplicitRoles) {
+            if (requestedClientId === requestedArtistId) {
+                return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
+                    error: 'clientId and artistId must be different'
+                }, {
+                    status: 400
+                });
+            }
+            if (requestedClientId !== userId && requestedArtistId !== userId) {
+                return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
+                    error: 'Invalid role assignment (current user must be client or artist)'
+                }, {
+                    status: 403
+                });
+            }
+            if (otherUserId !== requestedClientId && otherUserId !== requestedArtistId) {
+                return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
+                    error: 'otherUserId must match one of clientId/artistId'
+                }, {
+                    status: 400
+                });
+            }
         }
         // Check if user exists
         const otherUser = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$db$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["default"].user.findUnique({
@@ -404,8 +464,8 @@ async function POST(request) {
         console.log('Creating new conversation between', userId, 'and', otherUserId);
         const created = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$db$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["default"].conversation.create({
             data: {
-                clientId: userId,
-                artistId: otherUserId,
+                clientId: hasExplicitRoles ? requestedClientId : userId,
+                artistId: hasExplicitRoles ? requestedArtistId : otherUserId,
                 participants: {
                     create: [
                         {
@@ -428,6 +488,13 @@ async function POST(request) {
         });
     } catch (error) {
         console.error('CRITICAL: Failed to create conversation:', error);
+        if ((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$db$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["isPrismaDbUnavailable"])(error)) {
+            return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
+                error: 'Database unavailable'
+            }, {
+                status: 503
+            });
+        }
         return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
             error: 'Failed to create conversation',
             details: error.message

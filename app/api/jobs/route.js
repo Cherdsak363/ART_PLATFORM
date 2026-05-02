@@ -46,17 +46,20 @@ export async function POST(request) {
 
     const title = typeof body.title === 'string' ? body.title.trim() : ''
     const description = typeof body.description === 'string' ? body.description.trim() : ''
-    const contact = typeof body.contact === 'string' ? body.contact.trim() : ''
 
-    if (!title || !description || !contact) {
+    if (!title || !description) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
+
+    const contact = typeof body.contact === 'string' && body.contact.trim() !== '' 
+      ? body.contact.trim() 
+      : 'Through Platform'
 
     const style = typeof body.style === 'string' ? body.style.trim() : null
     const category = typeof body.category === 'string' ? body.category.trim() : null
 
-    const budgetMin = Number.isFinite(body.budgetMin) ? body.budgetMin : (typeof body.budgetMin === 'string' ? Number(body.budgetMin) : null)
-    const budgetMax = Number.isFinite(body.budgetMax) ? body.budgetMax : (typeof body.budgetMax === 'string' ? Number(body.budgetMax) : null)
+    const budgetMin = Number.isFinite(body.budgetMin) ? body.budgetMin : (typeof body.budgetMin === 'string' && body.budgetMin.trim() !== '' ? Number(body.budgetMin) : null)
+    const budgetMax = Number.isFinite(body.budgetMax) ? body.budgetMax : (typeof body.budgetMax === 'string' && body.budgetMax.trim() !== '' ? Number(body.budgetMax) : null)
     const parsedBudgetMin = Number.isFinite(budgetMin) ? Math.max(0, Math.trunc(budgetMin)) : null
     const parsedBudgetMax = Number.isFinite(budgetMax) ? Math.max(0, Math.trunc(budgetMax)) : null
 

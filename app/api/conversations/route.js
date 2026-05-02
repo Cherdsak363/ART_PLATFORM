@@ -1,4 +1,4 @@
-import prisma from '@/lib/db'
+import prisma, { isPrismaDbUnavailable } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { NextResponse } from 'next/server'
@@ -22,7 +22,7 @@ export async function GET() {
       include: {
         participants: {
           include: {
-            user: { select: { id: true, name: true, email: true, avatarPath: true } },
+            user: { select: { id: true, name: true, email: true, avatarPath: true, status: true } },
           },
         },
         nicknames: {
@@ -56,12 +56,15 @@ export async function GET() {
         lastMessageAt: c.lastMessageAt,
         createdAt: c.createdAt,
         unreadCount: c._count.messages,
+        artistId: c.artistId,
+        clientId: c.clientId,
         otherUser: other
           ? {
               id: other.id,
               name: customNickname || other.name,
               email: other.email,
               avatarPath: other.avatarPath,
+              status: other.status,
             }
           : null,
         lastMessage: last
@@ -77,6 +80,10 @@ export async function GET() {
 
     return NextResponse.json(mapped)
   } catch (error) {
+    if (isPrismaDbUnavailable(error)) {
+      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 })
+    }
+
     return NextResponse.json({ error: 'Failed to fetch conversations' }, { status: 500 })
   }
 }
@@ -98,6 +105,9 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Missing otherUserId' }, { status: 400 })
     }
 
+     const requestedClientId = typeof body.clientId === 'string' ? body.clientId.trim() : ''
+     const requestedArtistId = typeof body.artistId === 'string' ? body.artistId.trim() : ''
+
     const userId = session.user.id;
     console.log('API POST /api/conversations:', { userId, otherUserId });
 
@@ -105,6 +115,23 @@ export async function POST(request) {
       console.error('Chat error: otherUserId is same as current userId');
       return NextResponse.json({ error: 'Invalid otherUserId (Self-chat not allowed)' }, { status: 400 })
     }
+
+     const hasExplicitRoles = Boolean(requestedClientId && requestedArtistId)
+     if ((requestedClientId && !requestedArtistId) || (!requestedClientId && requestedArtistId)) {
+       return NextResponse.json({ error: 'Both clientId and artistId are required when specifying roles' }, { status: 400 })
+     }
+
+     if (hasExplicitRoles) {
+       if (requestedClientId === requestedArtistId) {
+         return NextResponse.json({ error: 'clientId and artistId must be different' }, { status: 400 })
+       }
+       if (requestedClientId !== userId && requestedArtistId !== userId) {
+         return NextResponse.json({ error: 'Invalid role assignment (current user must be client or artist)' }, { status: 403 })
+       }
+       if (otherUserId !== requestedClientId && otherUserId !== requestedArtistId) {
+         return NextResponse.json({ error: 'otherUserId must match one of clientId/artistId' }, { status: 400 })
+       }
+     }
 
     // Check if user exists
     const otherUser = await prisma.user.findUnique({
@@ -134,8 +161,8 @@ export async function POST(request) {
     console.log('Creating new conversation between', userId, 'and', otherUserId);
     const created = await prisma.conversation.create({
       data: {
-        clientId: userId,
-        artistId: otherUserId,
+        clientId: hasExplicitRoles ? requestedClientId : userId,
+        artistId: hasExplicitRoles ? requestedArtistId : otherUserId,
         participants: {
           create: [
             { userId: userId },
@@ -149,6 +176,11 @@ export async function POST(request) {
     return NextResponse.json({ id: created.id }, { status: 201 })
   } catch (error) {
     console.error('CRITICAL: Failed to create conversation:', error);
+
+    if (isPrismaDbUnavailable(error)) {
+      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 })
+    }
+
     return NextResponse.json({ 
       error: 'Failed to create conversation',
       details: error.message 

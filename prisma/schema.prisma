@@ -26,6 +26,7 @@ model Job {
   client        User?           @relation("ClientJobs", fields: [clientId], references: [id], map: "Job_clientId_fkey")
   attachments   JobAttachment[]
   proposals     Proposal[]
+  transactions  Transaction[]
 
   @@index([artistId], map: "Job_artistId_fkey")
   @@index([clientId], map: "Job_clientId_fkey")
@@ -33,16 +34,17 @@ model Job {
 }
 
 model JobAttachment {
-  id           String   @id @default(cuid())
+  id           String      @id @default(cuid())
   jobId        String
   path         String
   filename     String
   mimeType     String
   size         Int
+  virusStatus  VirusStatus @default(CLEAN)
   uploadedById String?
-  createdAt    DateTime @default(now())
-  job          Job      @relation(fields: [jobId], references: [id], onDelete: Cascade, map: "JobAttachment_jobId_fkey")
-  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], map: "JobAttachment_uploadedById_fkey")
+  createdAt    DateTime    @default(now())
+  job          Job         @relation(fields: [jobId], references: [id], onDelete: Cascade, map: "JobAttachment_jobId_fkey")
+  uploadedBy   User?       @relation(fields: [uploadedById], references: [id], map: "JobAttachment_uploadedById_fkey")
 
   @@index([jobId], map: "JobAttachment_jobId_fkey")
   @@index([uploadedById], map: "JobAttachment_uploadedById_fkey")
@@ -109,14 +111,15 @@ model Message {
 }
 
 model MessageAttachment {
-  id        String   @id @default(cuid())
-  messageId String
-  path      String
-  filename  String
-  mimeType  String
-  size      Int
-  createdAt DateTime @default(now())
-  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade, map: "MessageAttachment_messageId_fkey")
+  id          String      @id @default(cuid())
+  messageId   String
+  path        String
+  filename    String
+  mimeType    String
+  size        Int
+  virusStatus VirusStatus @default(CLEAN)
+  createdAt   DateTime    @default(now())
+  message     Message     @relation(fields: [messageId], references: [id], onDelete: Cascade, map: "MessageAttachment_messageId_fkey")
 
   @@index([messageId], map: "MessageAttachment_messageId_fkey")
   @@map("messageattachment")
@@ -179,7 +182,7 @@ model Report {
 
 model User {
   id                  String                    @id @default(cuid())
-  uid                 Int?                      @unique(map: "User_uid_key")
+  uid                 String?                   @unique(map: "User_uid_key") @db.VarChar(32)
   email               String                    @unique(map: "User_email_key")
   password            String
   name                String?
@@ -188,8 +191,11 @@ model User {
   phone               String?
   address             String?                   @db.Text
   avatarPath          String?
+  avatarPosition      String?                   @default("center")
   bannerPath          String?
+  bannerPosition      String?                   @default("center")
   socialLinks         String?                   @db.LongText
+  status              UserStatus                @default(ONLINE)
   createdAt           DateTime                  @default(now())
   arts                Art[]
   artistConversations Conversation[]            @relation("ArtistConversations")
@@ -206,8 +212,76 @@ model User {
   blockedBy           Block[]                   @relation("Blocked")
   reportsSent         Report[]                  @relation("Reporter")
   reportsReceived     Report[]                  @relation("Reported")
+  buyerTransactions   Transaction[]             @relation("BuyerTransactions")
+  sellerTransactions  Transaction[]             @relation("SellerTransactions")
+  uploadedArtAttachments ArtAttachment[]
+  bio                 String?                   @db.Text
+  isArtist            Boolean                   @default(false)
+  artistCategory      String?
+  artistSkills        String?                   @db.Text
+  artistExperience    String?                   @db.Text
+  artistPortfolios    ArtistPortfolio[]
+  artistTitle         String?
+  artistDescription   String?                   @db.Text
+  artistMinPrice      Float?
+  artistRating        Float                     @default(5.0)
 
   @@map("user")
+}
+
+model ArtistPortfolio {
+  id           String      @id @default(cuid())
+  userId       String
+  path         String
+  filename     String
+  mimeType     String
+  size         Int
+  createdAt    DateTime    @default(now())
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("artist_portfolio")
+}
+
+model Transaction {
+  id             String            @id @default(cuid())
+  jobId          String?
+  artId          String?
+  buyerId        String
+  sellerId       String
+  amount         Int
+  status         TransactionStatus @default(PENDING)
+  type           TransactionType
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  job            Job?              @relation(fields: [jobId], references: [id])
+  art            Art?              @relation(fields: [artId], references: [id])
+  buyer          User              @relation("BuyerTransactions", fields: [buyerId], references: [id])
+  seller         User              @relation("SellerTransactions", fields: [sellerId], references: [id])
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@map("transaction")
+}
+
+enum TransactionType {
+  JOB
+  ART
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  CANCELED
+}
+
+enum UserStatus {
+  ONLINE
+  AWAY
+  BUSY
+
+  @@map("user_status")
 }
 
 model Art {
@@ -219,10 +293,38 @@ model Art {
   contact     String?
   artistId    String
   createdAt   DateTime @default(now())
+  transactions Transaction[]
   artist      User     @relation(fields: [artistId], references: [id], onDelete: Cascade, map: "Art_artistId_fkey")
+  attachments ArtAttachment[]
 
   @@index([artistId, createdAt], map: "Art_artistId_createdAt_idx")
   @@map("art")
+}
+
+model ArtAttachment {
+  id           String      @id @default(cuid())
+  artId        String
+  path         String
+  filename     String
+  mimeType     String
+  size         Int
+  virusStatus  VirusStatus @default(CLEAN)
+  uploadedById String?
+  createdAt    DateTime    @default(now())
+  art          Art         @relation(fields: [artId], references: [id], onDelete: Cascade, map: "ArtAttachment_artId_fkey")
+  uploadedBy   User?       @relation(fields: [uploadedById], references: [id], map: "ArtAttachment_uploadedById_fkey")
+
+  @@index([artId], map: "ArtAttachment_artId_fkey")
+  @@index([uploadedById], map: "ArtAttachment_uploadedById_fkey")
+  @@map("artattachment")
+}
+
+enum VirusStatus {
+  SCANNING
+  CLEAN
+  INFECTED
+
+  @@map("virus_status")
 }
 
 enum JobStatus {

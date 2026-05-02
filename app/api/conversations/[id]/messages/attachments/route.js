@@ -151,6 +151,7 @@ export async function POST(request, context) {
           filename: typeof file.name === 'string' ? file.name : filename,
           mimeType: typeof file.type === 'string' ? file.type : 'application/octet-stream',
           size: typeof file.size === 'number' ? Math.trunc(file.size) : buffer.length,
+          virusStatus: skipScan ? 'INFECTED' : 'CLEAN',
         },
       })
 

@@ -40,13 +40,23 @@ module.exports = mod;
 
 __turbopack_context__.s([
     "default",
-    ()=>__TURBOPACK__default__export__
+    ()=>__TURBOPACK__default__export__,
+    "isPrismaDbUnavailable",
+    ()=>isPrismaDbUnavailable
 ]);
 var __TURBOPACK__imported__module__$5b$externals$5d2f40$prisma$2f$client__$5b$external$5d$__$2840$prisma$2f$client$2c$__cjs$2c$__$5b$project$5d2f$node_modules$2f40$prisma$2f$client$29$__ = __turbopack_context__.i("[externals]/@prisma/client [external] (@prisma/client, cjs, [project]/node_modules/@prisma/client)");
 ;
 const globalForPrisma = /*TURBOPACK member replacement*/ __turbopack_context__.g;
 const prisma = globalForPrisma.prisma || new __TURBOPACK__imported__module__$5b$externals$5d2f40$prisma$2f$client__$5b$external$5d$__$2840$prisma$2f$client$2c$__cjs$2c$__$5b$project$5d2f$node_modules$2f40$prisma$2f$client$29$__["PrismaClient"]();
 if ("TURBOPACK compile-time truthy", 1) globalForPrisma.prisma = prisma;
+const isPrismaDbUnavailable = (error)=>{
+    const message = typeof error?.message === 'string' ? error.message : '';
+    const name = typeof error?.name === 'string' ? error.name : '';
+    if (name === 'PrismaClientInitializationError') return true;
+    if (message.includes("Can't reach database server")) return true;
+    if (message.includes('ECONNREFUSED')) return true;
+    return false;
+};
 const __TURBOPACK__default__export__ = prisma;
 }),
 "[externals]/util [external] (util, cjs)", ((__turbopack_context__, module, exports) => {
@@ -157,8 +167,10 @@ const authOptions = {
                 if (user && __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$bcryptjs$2f$index$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["default"].compareSync(credentials.password, user.password)) {
                     return {
                         id: user.id,
+                        uid: user.uid,
                         email: user.email,
-                        name: user.name
+                        name: user.name,
+                        avatarPath: user.avatarPath
                     };
                 }
                 return null;
@@ -169,23 +181,27 @@ const authOptions = {
         strategy: 'jwt'
     },
     callbacks: {
-        async jwt ({ token, user }) {
+        async jwt ({ token, user, trigger, session }) {
             if (user) {
                 token.id = user.id;
+                token.uid = user.uid;
                 token.name = user.name;
                 token.email = user.email;
+                token.avatarPath = user.avatarPath;
+            }
+            if (trigger === 'update' && session) {
+                if (session.name !== undefined) token.name = session.name;
+                if (session.avatarPath !== undefined) token.avatarPath = session.avatarPath;
             }
             return token;
         },
         async session ({ session, token }) {
-            if (session?.user && token?.id) {
+            if (session?.user) {
                 session.user.id = token.id;
-            }
-            if (session?.user && token?.name !== undefined) {
+                session.user.uid = token.uid;
                 session.user.name = token.name;
-            }
-            if (session?.user && token?.email) {
                 session.user.email = token.email;
+                session.user.avatarPath = token.avatarPath;
             }
             return session;
         }
@@ -226,7 +242,8 @@ async function GET() {
                         email: true,
                         avatarPath: true
                     }
-                }
+                },
+                attachments: true
             }
         });
         return new Response(JSON.stringify(arts), {
@@ -260,20 +277,13 @@ async function POST(request) {
         }
         const title = typeof body.title === 'string' ? body.title.trim() : '';
         const description = typeof body.description === 'string' ? body.description.trim() : null;
-        const image = typeof body.image === 'string' ? body.image.trim() : '';
-        const contact = typeof body.contact === 'string' ? body.contact.trim() : null;
+        const image = typeof body.image === 'string' ? body.image.trim() : '/images/placeholder.png';
+        const contact = typeof body.contact === 'string' ? body.contact.trim() : 'Through Platform';
         const rawPrice = body.price;
         const price = rawPrice === null || rawPrice === undefined || rawPrice === '' ? null : Number(rawPrice);
         if (!title) {
             return new Response(JSON.stringify({
                 error: 'Invalid title'
-            }), {
-                status: 400
-            });
-        }
-        if (!image) {
-            return new Response(JSON.stringify({
-                error: 'Invalid image'
             }), {
                 status: 400
             });
@@ -302,7 +312,8 @@ async function POST(request) {
                         email: true,
                         avatarPath: true
                     }
-                }
+                },
+                attachments: true
             }
         });
         return new Response(JSON.stringify(art), {

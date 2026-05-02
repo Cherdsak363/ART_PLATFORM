@@ -40,13 +40,23 @@ module.exports = mod;
 
 __turbopack_context__.s([
     "default",
-    ()=>__TURBOPACK__default__export__
+    ()=>__TURBOPACK__default__export__,
+    "isPrismaDbUnavailable",
+    ()=>isPrismaDbUnavailable
 ]);
 var __TURBOPACK__imported__module__$5b$externals$5d2f40$prisma$2f$client__$5b$external$5d$__$2840$prisma$2f$client$2c$__cjs$2c$__$5b$project$5d2f$node_modules$2f40$prisma$2f$client$29$__ = __turbopack_context__.i("[externals]/@prisma/client [external] (@prisma/client, cjs, [project]/node_modules/@prisma/client)");
 ;
 const globalForPrisma = /*TURBOPACK member replacement*/ __turbopack_context__.g;
 const prisma = globalForPrisma.prisma || new __TURBOPACK__imported__module__$5b$externals$5d2f40$prisma$2f$client__$5b$external$5d$__$2840$prisma$2f$client$2c$__cjs$2c$__$5b$project$5d2f$node_modules$2f40$prisma$2f$client$29$__["PrismaClient"]();
 if ("TURBOPACK compile-time truthy", 1) globalForPrisma.prisma = prisma;
+const isPrismaDbUnavailable = (error)=>{
+    const message = typeof error?.message === 'string' ? error.message : '';
+    const name = typeof error?.name === 'string' ? error.name : '';
+    if (name === 'PrismaClientInitializationError') return true;
+    if (message.includes("Can't reach database server")) return true;
+    if (message.includes('ECONNREFUSED')) return true;
+    return false;
+};
 const __TURBOPACK__default__export__ = prisma;
 }),
 "[externals]/crypto [external] (crypto, cjs)", ((__turbopack_context__, module, exports) => {
@@ -67,17 +77,34 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$bcryptjs$2f$
 ;
 ;
 async function POST(request) {
-    const { email, password, name } = await request.json();
-    const hashedPassword = __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$bcryptjs$2f$index$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["default"].hashSync(password, 10);
+    const { email, password, name } = await request.json().catch(()=>({}));
+    if (!email || !password) {
+        return new Response(JSON.stringify({
+            error: 'Missing email or password'
+        }), {
+            status: 400
+        });
+    }
+    const hashedPassword = await __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$bcryptjs$2f$index$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["default"].hash(password, 10);
     try {
         await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$db$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["default"].$transaction(async (tx)=>{
-            const agg = await tx.user.aggregate({
-                _max: {
+            const base = 500000000;
+            const lastUserWithUid = await tx.user.findFirst({
+                where: {
+                    uid: {
+                        not: null
+                    }
+                },
+                orderBy: {
+                    uid: 'desc'
+                },
+                select: {
                     uid: true
                 }
             });
-            const base = 500000000;
-            const nextUid = (agg?._max?.uid ?? base - 1) + 1;
+            const lastUidNum = Number.parseInt(lastUserWithUid?.uid ?? '', 10);
+            const nextUidNum = (Number.isFinite(lastUidNum) ? lastUidNum : base - 1) + 1;
+            const nextUid = String(nextUidNum);
             await tx.user.create({
                 data: {
                     email,
@@ -93,10 +120,33 @@ async function POST(request) {
             status: 201
         });
     } catch (error) {
+        const prismaCode = typeof error?.code === 'string' ? error.code : '';
+        const target = Array.isArray(error?.meta?.target) ? error.meta.target : [];
+        if (prismaCode === 'P2002') {
+            if (target.includes('email')) {
+                return new Response(JSON.stringify({
+                    error: 'User already exists'
+                }), {
+                    status: 400
+                });
+            }
+            if (target.includes('uid')) {
+                return new Response(JSON.stringify({
+                    error: 'Please try again'
+                }), {
+                    status: 409
+                });
+            }
+            return new Response(JSON.stringify({
+                error: 'User already exists'
+            }), {
+                status: 400
+            });
+        }
         return new Response(JSON.stringify({
-            error: 'User already exists'
+            error: 'Registration failed'
         }), {
-            status: 400
+            status: 500
         });
     }
 }

@@ -1,67 +1,44 @@
 'use client'
 
-import React from 'react'
+import { cn } from '../lib/utils'
 
-export default function Avatar({ src, name, className = '', size = 40 }) {
-  const getInitial = (name) => {
-    if (!name) return '?'
-    return name.trim().charAt(0).toUpperCase()
+export default function Avatar({ src, name, size = 40, className, status }) {
+  const initials = name ? name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : '?'
+  
+  const resolveSrc = (raw) => {
+    if (!raw || typeof raw !== 'string') return null
+    const normalized = raw.startsWith('http') ? raw : raw.startsWith('/') ? raw : `/${raw}`
+    return `${normalized}?v=${encodeURIComponent(normalized.split('/').pop())}`
   }
 
-  const getBackgroundColor = (name) => {
-    if (!name) return '#4f46e5'
-    const colors = [
-      '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#6366f1', 
-      '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'
-    ]
-    let hash = 0
-    for (let i = 0; i < name.length; i++) {
-      hash = name.charCodeAt(i) + ((hash << 5) - hash)
-    }
-    return colors[Math.abs(hash) % colors.length]
-  }
-
-  if (src && src !== '/images/auth-illustration.png' && !src.includes('cdn-icons-png')) {
-    return (
-      <img
-        src={src}
-        alt={name || 'User avatar'}
-        className={`avatar-img ${className}`}
-        style={{
-          width: size,
-          height: size,
-          borderRadius: '999px',
-          objectFit: 'cover',
-          border: '2px solid rgba(255, 255, 255, 0.1)'
-        }}
-        onError={(e) => {
-          e.target.style.display = 'none'
-          e.target.nextSibling.style.display = 'flex'
-        }}
-      />
-    )
-  }
+  const avatarSrc = resolveSrc(src)
 
   return (
-    <div
-      className={`avatar-initial ${className}`}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: '999px',
-        backgroundColor: getBackgroundColor(name),
-        color: '#fff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontWeight: '700',
-        fontSize: `${size * 0.4}px`,
-        textShadow: '0 1px 2px rgba(0,0,0,0.2)',
-        border: '2px solid rgba(255, 255, 255, 0.2)',
-        userSelect: 'none'
-      }}
+    <div 
+      className={cn("relative flex-shrink-0 group", className)}
+      style={{ width: size, height: size }}
     >
-      {getInitial(name)}
+      <div className="w-full h-full rounded-full bg-[#0a0f1a] border border-cyan-500/20 overflow-hidden flex items-center justify-center relative transition-all duration-300 group-hover:scale-105 group-hover:border-cyan-500/50 shadow-[0_0_15px_rgba(0,210,255,0.1)]">
+        {avatarSrc ? (
+          <img 
+            src={avatarSrc} 
+            alt={name} 
+            className="w-full h-full object-cover"
+            onError={(e) => { e.target.style.display = 'none' }}
+          />
+        ) : (
+          <span className="text-cyan-500/50 font-black text-xs tracking-tighter">{initials}</span>
+        )}
+      </div>
+      
+      {status && (
+        <div className={cn(
+          "absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#050810] transition-all",
+          status === 'ONLINE' && "bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]",
+          status === 'AWAY' && "bg-amber-500",
+          status === 'BUSY' && "bg-rose-500"
+        )} />
+      )}
     </div>
   )
 }

@@ -3,6 +3,9 @@
 import { useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Mail, Lock, User, ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { cn } from '../../lib/utils'
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true)
@@ -11,6 +14,7 @@ export default function AuthPage() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const router = useRouter()
 
   const handleSubmit = async (e) => {
@@ -41,110 +45,155 @@ export default function AuthPage() {
       const data = await response.json().catch(() => ({}))
 
       if (response.ok) {
-        router.push('/auth')
+        setIsLogin(true)
+        setError('สมัครสมาชิกสำเร็จ! กรุณาเข้าสู่ระบบ')
       } else {
-        setError(data.error || 'เกิดข้อผิดพลาด')
+        setError(data.error || 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง')
       }
     }
-
     setLoading(false)
   }
 
-  const toggleMode = () => {
-    setIsLogin(!isLogin)
-    setError('')
-    setEmail('')
-    setPassword('')
-    setName('')
-  }
-
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div className={`auth-toggle ${!isLogin ? 'signup-active' : ''}`}>
-          <button 
-            className={`toggle-btn ${isLogin ? 'active' : ''}`}
-            onClick={() => setIsLogin(true)}
-          >
-            Sign In
-          </button>
-          <button 
-            className={`toggle-btn ${!isLogin ? 'active' : ''}`}
-            onClick={() => setIsLogin(false)}
-          >
-            Sign Up
-          </button>
+    <div className="min-h-screen bg-[#1e202c] flex items-center justify-center p-6 font-sans relative overflow-hidden">
+      {/* Background Decorative Elements */}
+      <div className="absolute top-[-10%] right-[-10%] w-[50%] h-[50%] bg-[#60519b]/20 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-[-10%] left-[-10%] w-[50%] h-[50%] bg-[#60519b]/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.05] pointer-events-none mix-blend-overlay" />
+
+      <div className="w-full max-w-[440px] relative z-10">
+        {/* Logo / Brand */}
+        <div className="flex flex-col items-center mb-10">
+          <div className="w-12 h-12 bg-[#60519b] rounded-2xl flex items-center justify-center shadow-2xl shadow-[#60519b]/30 mb-4 border border-white/10">
+            <div className="w-6 h-6 border-4 border-white rounded-full border-t-transparent animate-spin-slow" />
+          </div>
+          <h1 className="text-2xl font-black text-white tracking-tighter italic uppercase leading-none">ARTHIRE</h1>
+          <p className="text-[#bfc0d1]/60 text-[10px] font-bold uppercase tracking-[0.3em] mt-2">
+            {isLogin ? 'Mission Authentication' : 'Initialize New Identity'}
+          </p>
         </div>
 
-        <div className="auth-form-container">
-          <h1 className="auth-title">
-            {isLogin ? 'Welcome Back' : 'Create Account'}
-          </h1>
-          <p className="auth-subtitle">
-            {isLogin ? 'Sign in to continue to your account' : 'Sign up to get started with our service'}
-          </p>
+        {/* Main Card */}
+        <div className="bg-[#31323e]/60 rounded-[2.5rem] shadow-[0_40px_80px_rgba(0,0,0,0.4)] p-8 lg:p-10 border border-white/5 backdrop-blur-3xl relative overflow-hidden group">
+          <div className="absolute inset-0 border border-white/5 group-hover:border-[#60519b]/30 rounded-[2.5rem] transition-colors pointer-events-none" />
           
-          <form onSubmit={handleSubmit} className="auth-form">
-            {!isLogin && (
-              <div className="input-group">
-                <div className="input-icon">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                    <circle cx="12" cy="7" r="4"/>
-                  </svg>
-                </div>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <AnimatePresence mode="wait">
+              {!isLogin && (
+                <motion.div
+                  key="name"
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="space-y-2"
+                >
+                  <label className="text-[10px] font-black text-[#bfc0d1]/40 uppercase tracking-widest ml-1">Identity Name</label>
+                  <div className="relative">
+                    <User className="absolute left-4 top-1/2 -translate-y-1/2 text-[#bfc0d1]/40" size={18} />
+                    <input
+                      type="text"
+                      placeholder="Username"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full bg-[#1e202c]/50 border border-white/5 rounded-2xl py-4 pl-12 pr-4 focus:ring-2 focus:ring-[#60519b]/50 focus:border-[#60519b]/50 transition-all text-white placeholder:text-[#bfc0d1]/20 text-sm"
+                      required={!isLogin}
+                    />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div className="space-y-2">
+              <label className="text-[10px] font-black text-[#bfc0d1]/40 uppercase tracking-widest ml-1">Network Email</label>
+              <div className="relative">
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-[#bfc0d1]/40" size={18} />
                 <input
-                  type="text"
-                  placeholder="Enter your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  type="email"
+                  placeholder="name@vaulthub.sys"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full bg-[#1e202c]/50 border border-white/5 rounded-2xl py-4 pl-12 pr-4 focus:ring-2 focus:ring-[#60519b]/50 focus:border-[#60519b]/50 transition-all text-white placeholder:text-[#bfc0d1]/20 text-sm"
                   required
-                  autoComplete="name"
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex justify-between items-center px-1">
+                <label className="text-[10px] font-black text-[#bfc0d1]/40 uppercase tracking-widest">Access Key</label>
+                {isLogin && <button type="button" className="text-[10px] text-[#60519b] hover:text-[#bfc0d1] font-black uppercase tracking-widest transition-colors">Forgot?</button>}
+              </div>
+              <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-[#bfc0d1]/40" size={18} />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full bg-[#1e202c]/50 border border-white/5 rounded-2xl py-4 pl-12 pr-12 focus:ring-2 focus:ring-[#60519b]/50 focus:border-[#60519b]/50 transition-all text-white placeholder:text-[#bfc0d1]/20 text-sm"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#bfc0d1]/40 hover:text-white transition-colors"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className={cn(
+                  "p-4 rounded-xl text-[10px] font-black uppercase tracking-widest text-center border",
+                  error.includes('สำเร็จ') 
+                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" 
+                    : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                )}
+              >
+                {error}
+              </motion.div>
             )}
-            
-            <div className="input-group">
-              <div className="input-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="2" y="4" width="20" height="16" rx="2"/>
-                  <path d="m22 7-10 5L2 7"/>
-                </svg>
-              </div>
-              <input
-                type="email"
-                placeholder="Enter your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-              />
-            </div>
-            
-            <div className="input-group">
-              <div className="input-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                </svg>
-              </div>
-              <input
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete={isLogin ? "current-password" : "new-password"}
-              />
-            </div>
-            
-            {error && <p className="error-message">{error}</p>}
-            
-            <button type="submit" disabled={loading} className="auth-button">
-              {loading ? (isLogin ? 'Signing in...' : 'Creating account...') : (isLogin ? 'Sign in' : 'Sign up')}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-[#60519b] text-white font-black py-4 rounded-2xl hover:bg-[#60519b]/80 active:scale-[0.98] transition-all flex items-center justify-center gap-3 shadow-2xl shadow-[#60519b]/40 mt-4 uppercase tracking-[0.2em] text-xs"
+            >
+              {loading ? (
+                <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+              ) : (
+                <>
+                  <span>{isLogin ? 'Execute' : 'Initialize'}</span>
+                  <ArrowRight size={18} />
+                </>
+              )}
             </button>
           </form>
+
+          <div className="mt-8 pt-6 border-t border-white/5 flex flex-col items-center gap-4">
+            <button
+              onClick={() => {
+                setIsLogin(!isLogin)
+                setError('')
+              }}
+              className="group flex flex-col items-center gap-1"
+            >
+              <span className="text-[10px] font-black text-[#bfc0d1]/40 uppercase tracking-[0.3em] group-hover:text-white transition-colors">
+                {isLogin ? '// Register_New_Node' : '// Existing_Identity'}
+              </span>
+              <div className="h-[1px] w-0 bg-[#60519b] group-hover:w-full transition-all duration-300" />
+            </button>
+          </div>
         </div>
+
+        {/* Footer info */}
+        <p className="text-center text-[#bfc0d1]/20 text-[9px] font-bold uppercase tracking-[0.5em] mt-10">
+          2026 ARTHIRE PLATFORM. SECURE CONNECTION ESTABLISHED.
+        </p>
       </div>
     </div>
   )
